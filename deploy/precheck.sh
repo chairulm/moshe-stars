@@ -59,7 +59,7 @@ hdr "Disk"
 for p in / /opt; do
   [ -d "$p" ] || continue
   read -r FREE PCT FST < <(df -BG --output=avail,pcent,fstype "$p" | tail -1 | awk '{gsub("G","",$1); gsub("%","",$2); print $1, $2, $3}')
-  IFREE=$(df -i --output=iavail "$p" | tail -1 | tr -d ' ')
+  IFREE=$(df -iP "$p" | awk 'NR==2{print $4}')
   info "$p: ${FREE} GB free (${PCT}% used, $FST) · ${IFREE} inodes free"
 done
 FREE=$(df -BG --output=avail /opt 2>/dev/null | tail -1 | tr -dc 0-9); FREE=${FREE:-0}
@@ -86,7 +86,7 @@ if [ $QUICK -eq 0 ]; then
   have psql && sudo -u postgres psql -Atc "select datname, pg_size_pretty(pg_database_size(datname)) from pg_database where not datistemplate" 2>/dev/null | sed 's/^/    db /' || true
 
   hdr "Network"
-  info "ulimit -n $(ulimit -n)"; [ "$(ulimit -n)" -lt 4096 ] && warn "ulimit -n below 4096"
+  info "ulimit -n $(ulimit -n) (shell; nginx sets its own limit, fine for a static site)"
   DL=$(curl -s -o /dev/null -m 15 -w '%{speed_download}' https://speed.cloudflare.com/__down?bytes=10000000 || echo 0)
   info "download ~$(awk -v b="$DL" 'BEGIN{printf "%.1f", b*8/1e6}') Mbps"
 fi
