@@ -42,6 +42,12 @@ service cloud.firestore {
       allow delete: if isMoshe();
     }
 
+    // Minus points and Friday bonuses — only Dad writes.
+    match /adjust/{week} {
+      allow read: if member();
+      allow write: if isDad() && week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // Dad's scores and reasons — only Dad writes.
     match /review/{week} {
       allow read: if member();

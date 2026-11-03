@@ -18,8 +18,17 @@ const GROUPS = [
 const REWARDS = [
   { need: 30, what: "1 hr Nintendo / TV on the weekend" },
   { need: 38, what: "1 hr Nintendo / TV + IDR 25rb" },
-  { need: 42, what: "Trip to the playground" }
+  { need: 42, what: "Trip to the playground" },
+  { need: 50, what: "Buy a new book" }
 ];
+// Dad-only adjustments. Minus points can be logged any weekday; bonuses are given on Friday.
+const ADJ = {
+  fight:    { pts: -2, label: "Fighting, kicking or hurting someone", kind: "minus" },
+  impolite: { pts: -1, label: "Impolite", kind: "minus" },
+  screen:   { pts: -1, label: "Screen time outside the schedule", kind: "minus" },
+  prestige: { pts: 4,  label: "Prestige achieved", kind: "bonus" },
+  skill:    { pts: 2,  label: "New skill acquired", kind: "bonus" }
+};
 
 // ---------- firebase ----------
 const app = initializeApp(firebaseConfig);
@@ -45,7 +54,7 @@ let thisMonday = mondayOf(new Date());
 let todayIdx = (new Date().getDay() + 6) % 7;
 let week = new Date(thisMonday);
 let who = null, isDad = false;
-let SELF = {}, REVIEW = {};
+let SELF = {}, REVIEW = {}, ADJUST = {};
 let unsubs = [];
 let LOGIN = null;
 let pickedRole = "moshe";
@@ -54,7 +63,11 @@ let settingUp = false;
 const selfOf = wk => SELF[wk] || {};
 const revOf = wk => REVIEW[wk] || {};
 function finalOn(wk, k) { const r = revOf(wk)[k]; if (r) return !!r.star; const s = selfOf(wk)[k]; return !!(s && s.on); }
-function totalOf(wk) { let n = 0; for (const [id] of TASKS) for (let d = 0; d < 5; d++) if (finalOn(wk, id + ":" + d)) n++; return n; }
+const adjOf = wk => ADJUST[wk] || [];
+function taskStars(wk) { let n = 0; for (const [id] of TASKS) for (let d = 0; d < 5; d++) if (finalOn(wk, id + ":" + d)) n++; return n; }
+function adjSum(wk, kind) { return adjOf(wk).filter(a => ADJ[a.type] && ADJ[a.type].kind === kind).reduce((n, a) => n + ADJ[a.type].pts, 0); }
+// Weekly total = task stars + bonuses − minus points, never below 0.
+function totalOf(wk) { return Math.max(0, taskStars(wk) + adjSum(wk, "bonus") + adjSum(wk, "minus")); }
 function level(n) { let l = null; for (const r of REWARDS) if (n >= r.need) l = r; return l; }
 function moshCanEdit(wk, d) { return who === "moshe" && wk === iso(thisMonday) && d <= todayIdx; }
 function authMsg(e) {
@@ -69,14 +82,16 @@ function authMsg(e) {
 
 // ---------- render ----------
 function render() {
-  const wk = iso(week), total = totalOf(wk);
-  $("total").textContent = total; $("max").textContent = MAX;
-  $("fill").style.width = (total / MAX * 100) + "%";
+  const wk = iso(week), total = totalOf(wk), tasks = taskStars(wk), plus = adjSum(wk, "bonus"), minus = adjSum(wk, "minus");
+  const SCALE = Math.max(MAX + 7, total);   // bar reaches past 45 so the 50★ tier fits
+  $("total").textContent = total;
+  $("breakdown").textContent = `${tasks} from tasks` + (plus ? ` · +${plus} bonus` : "") + (minus ? ` · −${-minus} behaviour` : "");
+  $("fill").style.width = Math.min(100, total / SCALE * 100) + "%";
   let open = 0; const sm = selfOf(wk), rv = revOf(wk);
   for (const k in sm) if (sm[k].on && !rv[k]) open++;
   $("pending").textContent = open ? `· ${open} not yet checked by Dad` : "";
   $("bar").querySelectorAll(".tick").forEach(t => t.remove());
-  REWARDS.forEach(r => { const t = document.createElement("span"); t.className = "tick" + (total >= r.need ? " on" : ""); t.style.left = (r.need / MAX * 100) + "%"; t.textContent = r.need + "★"; $("bar").appendChild(t); });
+  REWARDS.forEach((r, i) => { const t = document.createElement("span"); t.className = "tick" + (i % 2 ? " low" : "") + (total >= r.need ? " on" : ""); t.style.left = (r.need / SCALE * 100) + "%"; t.textContent = r.need + "★"; $("bar").appendChild(t); });
   const nx = REWARDS.find(r => total < r.need);
   $("nextmsg").textContent = nx ? `${nx.need - total} more star${nx.need - total === 1 ? "" : "s"} to unlock: ${nx.what}` : "All rewards unlocked this week. Great job, Moshe!";
   $("rewards").innerHTML = REWARDS.map(r => `<div class="rw${total >= r.need ? " on" : ""}"><span class="need">${r.need} ★</span><span class="what">${r.what}</span><span class="state">${total >= r.need ? "Unlocked" : "Locked"}</span></div>`).join("");
@@ -101,19 +116,86 @@ function render() {
   });
   $("tbody").innerHTML = html;
   for (let d = 0; d < 5; d++) $("d" + d).textContent = TASKS.filter(([id]) => finalOn(wk, id + ":" + d)).length;
-  $("dt").textContent = total;
+  $("dt").textContent = tasks;
+  renderAdj(wk);
   $("weeklabel").textContent = (curWeek ? "This week · " : "") + fmt(week) + " – " + fmt(addDays(week, 4));
   $("next").disabled = wk >= iso(thisMonday);
   renderHistory();
 }
 function renderHistory() {
-  const weeks = [...new Set([...Object.keys(SELF), ...Object.keys(REVIEW)])].filter(w => w < iso(thisMonday)).sort().reverse().slice(0, 12);
+  const weeks = [...new Set([...Object.keys(SELF), ...Object.keys(REVIEW), ...Object.keys(ADJUST)])].filter(w => w < iso(thisMonday)).sort().reverse().slice(0, 12);
   if (!weeks.length) { $("hist").innerHTML = '<p class="empty">Finished weeks will show up here with their reward level.</p>'; return; }
   $("hist").innerHTML = weeks.map(w => {
-    const t = totalOf(w), l = level(t);
-    return `<div class="hrow"><span>Week of ${fmt(parse(w))}</span><span><b>${t}★</b> · <span class="lvl">${l ? l.what : "No reward"}</span></span></div>`;
+    const t = totalOf(w), l = level(t), b = adjSum(w, "bonus"), m = adjSum(w, "minus");
+    const extra = (b ? ` +${b}` : "") + (m ? ` −${-m}` : "");
+    return `<div class="hrow"><span>Week of ${fmt(parse(w))}</span><span><b>${t}★</b>${extra ? ` <span class="small">(${taskStars(w)}${extra})</span>` : ""} · <span class="lvl">${l ? l.what : "No reward"}</span></span></div>`;
   }).join("");
 }
+
+// ---------- behaviour & Friday bonus ----------
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let confirmDel = null;
+function renderAdj(wk) {
+  const list = adjOf(wk).slice().sort((a, b) => a.day - b.day || a.at - b.at);
+  $("adjAdd").hidden = !isDad;
+  if (!list.length) {
+    $("adjList").innerHTML = `<p class="empty">${isDad ? "Nothing logged this week. Use the buttons to add a minus point or a Friday bonus." : "Nothing here this week. Keep it up!"}</p>`;
+    return;
+  }
+  $("adjList").innerHTML = list.map(a => {
+    const t = ADJ[a.type] || { pts: 0, label: a.type, kind: "minus" };
+    const del = isDad ? (confirmDel === a.id
+      ? `<span class="row"><button class="btn" data-adjdel="${a.id}" data-confirm="1">Delete</button><button class="btn" data-adjcancel="1">Keep</button></span>`
+      : `<button class="btn small-btn" data-adjdel="${a.id}" aria-label="Delete this entry">Delete</button>`) : "";
+    return `<div class="adj ${t.kind}"><span class="pts">${t.pts > 0 ? "+" + t.pts : "−" + -t.pts}</span>
+      <span class="adj-body"><b>${esc(t.label)}</b><span class="small">${DAYS[a.day] || ""}${a.note ? " · " + esc(a.note) : ""}</span></span>${del}</div>`;
+  }).join("");
+}
+let adjKind = "minus", adjType = null;
+function openAdj(kind) {
+  adjKind = kind; adjType = null;
+  $("adjTitle").textContent = kind === "minus" ? "Add a minus point" : "Add a Friday bonus";
+  $("adjTypes").innerHTML = Object.entries(ADJ).filter(([, t]) => t.kind === kind)
+    .map(([k, t]) => `<button type="button" class="${kind === "minus" ? "no" : "yes"}" data-adjtype="${k}">${t.pts > 0 ? "+" + t.pts : "−" + -t.pts} · ${esc(t.label)}</button>`).join("");
+  const curWeek = iso(week) === iso(thisMonday);
+  $("adjDayRow").hidden = kind === "bonus";
+  $("adjDay").innerHTML = DAYS.map((d, i) => `<option value="${i}">${d} ${fmt(addDays(week, i))}</option>`).join("");
+  $("adjDay").value = String(curWeek ? Math.min(todayIdx, 4) : 0);
+  $("adjNote").value = "";
+  $("adjNote").placeholder = kind === "minus" ? "What happened? e.g. hit his friend at school" : "Which one? e.g. won the class spelling contest";
+  $("adjErr").hidden = true;
+  $("adjShade").hidden = false;
+}
+$("adjMinus").onclick = () => openAdj("minus");
+$("adjBonus").onclick = () => openAdj("bonus");
+$("adjClose").onclick = () => { $("adjShade").hidden = true; };
+$("adjShade").addEventListener("click", e => {
+  if (e.target.id === "adjShade") { $("adjShade").hidden = true; return; }
+  const b = e.target.closest("[data-adjtype]"); if (!b) return;
+  adjType = b.dataset.adjtype;
+  $("adjTypes").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b));
+});
+$("adjForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const err = t => { $("adjErr").textContent = t; $("adjErr").hidden = false; };
+  if (!isDad) return;
+  if (!adjType) return err("Pick one of the options above.");
+  const note = $("adjNote").value.trim();
+  if (!note) return err("Add a short note so Moshe knows what it was for.");
+  const wk = iso(week);
+  const day = adjKind === "bonus" ? 4 : +$("adjDay").value;
+  const items = [...adjOf(wk), { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: adjType, day, note, at: Date.now() }];
+  ADJUST[wk] = items; render(); writeAdj(wk);
+  $("adjShade").hidden = true;
+});
+$("adjList").addEventListener("click", e => {
+  if (e.target.closest("[data-adjcancel]")) { confirmDel = null; renderAdj(iso(week)); return; }
+  const b = e.target.closest("[data-adjdel]"); if (!b || !isDad) return;
+  const id = b.dataset.adjdel;
+  if (!b.dataset.confirm) { confirmDel = id; renderAdj(iso(week)); return; }
+  const wk = iso(week); confirmDel = null;
+  ADJUST[wk] = adjOf(wk).filter(a => a.id !== id); render(); writeAdj(wk);
+});
 
 // ---------- task sheet ----------
 let cur = null, dadChoice = null;
@@ -170,6 +252,7 @@ function track(p) {
 }
 const writeSelf = wk => track(setDoc(doc(db, "self", wk), { week: wk, marks: selfOf(wk) }));
 const writeReview = wk => track(setDoc(doc(db, "review", wk), { week: wk, items: revOf(wk) }));
+const writeAdj = wk => track(setDoc(doc(db, "adjust", wk), { week: wk, items: adjOf(wk) }));
 
 function setSelf(on) {
   const { wk, k } = cur; const m = { ...selfOf(wk) }; const prev = m[k] || {};
@@ -224,7 +307,7 @@ $("dSave").onclick = () => {
 $("dUndo").onclick = () => { const { wk, k } = cur; const items = { ...revOf(wk) }; delete items[k]; REVIEW[wk] = items; render(); writeReview(wk); closeSheet(); };
 $("close").onclick = closeSheet;
 $("shade").addEventListener("click", e => { if (e.target.id === "shade") closeSheet(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("shade").hidden) closeSheet(); $("pwShade").hidden = true; } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("shade").hidden) closeSheet(); $("pwShade").hidden = true; $("adjShade").hidden = true; } });
 document.addEventListener("click", e => { const b = e.target.closest(".cell"); if (!b || b.disabled) return; openSheet(b.dataset.k); });
 $("prev").onclick = () => { week = addDays(week, -7); render(); };
 $("next").onclick = () => { if (iso(week) < iso(thisMonday)) { week = addDays(week, 7); render(); } };
@@ -317,13 +400,16 @@ async function enter(user) {
     const o = {}; s.forEach(d => { const v = d.data(); if (v && v.week) o[v.week] = v.marks || {}; }); SELF = o; render();
     if (cur && !$("shade").hidden && !isDad) fillSheet();
   }, fail));
+  unsubs.push(onSnapshot(collection(db, "adjust"), s => {
+    const o = {}; s.forEach(d => { const v = d.data(); if (v && v.week) o[v.week] = Array.isArray(v.items) ? v.items : []; }); ADJUST = o; render();
+  }, fail));
   unsubs.push(onSnapshot(collection(db, "review"), s => {
     const o = {}; s.forEach(d => { const v = d.data(); if (v && v.week) o[v.week] = v.items || {}; }); REVIEW = o; render();
   }, fail));
   $("status").textContent = "Synced"; render();
 }
 async function logout() {
-  unsubs.forEach(u => u()); unsubs = []; SELF = {}; REVIEW = {};
+  unsubs.forEach(u => u()); unsubs = []; SELF = {}; REVIEW = {}; ADJUST = {};
   closeSheet(); $("pwShade").hidden = true; who = null; isDad = false;
   await signOut(auth);
 }

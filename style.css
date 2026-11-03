@@ -36,20 +36,21 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline
 .count{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font-family:var(--display)}
 .count b{font-size:3rem;line-height:1;color:var(--star);font-weight:700;font-variant-numeric:tabular-nums}
 .count span{font-size:1.1rem;color:var(--muted)}
-.bar{position:relative;height:16px;background:var(--line);border-radius:99px;margin:18px 0 26px}
+.bar{position:relative;height:16px;background:var(--line);border-radius:99px;margin:20px 0 30px}
 .fill{position:absolute;inset:0 auto 0 0;background:var(--star);border-radius:99px;transition:width .35s ease}
 .tick{position:absolute;top:-20px;transform:translateX(-50%);font-size:.78rem;font-weight:800;color:var(--muted);white-space:nowrap}
 .tick::after{content:"";position:absolute;left:50%;top:18px;width:2px;height:24px;background:var(--ink);opacity:.35}
 .tick.on{color:var(--mint)}
 .next{margin:0;font-weight:700}
-.rewards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rewards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .rw{border:2px dashed var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
 .rw .need{font-family:var(--display);font-weight:700;font-size:1.25rem}
 .rw .what{font-weight:600}
 .rw .state{font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .rw.on{border-style:solid;border-color:var(--mint);background:var(--mint-soft)}
 .rw.on .state{color:var(--mint)}
-@media (max-width:560px){.rewards{grid-template-columns:1fr}}
+@media (max-width:680px){.rewards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:380px){.rewards{grid-template-columns:1fr}}
 
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--muted);padding:0 16px 4px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -126,3 +127,18 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 img{max-width:100%}
 .offline{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:6px 14px;border-radius:99px;font-weight:700;font-size:.85rem;z-index:20}
+
+/* behaviour & bonus */
+.adj-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.adj{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.adj:last-child{border-bottom:0}
+.adj .pts{flex:0 0 auto;min-width:44px;text-align:center;font-family:var(--display);font-weight:700;font-size:1.15rem;padding:4px 8px;border-radius:10px;font-variant-numeric:tabular-nums}
+.adj.minus .pts{background:var(--no-soft);color:var(--no)}
+.adj.bonus .pts{background:var(--mint-soft);color:var(--mint)}
+.adj-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.small-btn{padding:4px 10px;font-size:.85rem}
+.big.stack{flex-direction:column}
+.big.stack button{flex:0 0 auto;text-align:left;padding:10px 14px}
+.fld select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.tick.low{top:auto;bottom:-22px}
+.tick.low::after{top:auto;bottom:16px;height:22px}

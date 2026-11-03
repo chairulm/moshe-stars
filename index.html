@@ -54,7 +54,8 @@
   </header>
 
   <section class="meter" aria-label="Stars this week">
-    <div class="count"><b id="total">0</b><span>/ <span id="max">45</span> stars this week</span><span id="pending" class="small"></span></div>
+    <div class="count"><b id="total">0</b><span>stars this week</span><span id="pending" class="small"></span></div>
+    <p class="small" id="breakdown"></p>
     <div class="bar" id="bar"><div class="fill" id="fill" style="width:0"></div></div>
     <p class="next" id="nextmsg"></p>
     <div class="rewards" id="rewards"></div>
@@ -71,6 +72,18 @@
       <span><span class="badge dad yes" style="position:static">✓</span>Dad gave a star</span>
       <span><span class="badge dad no" style="position:static">✕</span>Dad said no star</span>
     </div>
+  </section>
+
+  <section class="history" aria-label="Behaviour and Friday bonus">
+    <div class="adj-head">
+      <h2>Behaviour &amp; Friday bonus</h2>
+      <div class="row" id="adjAdd" hidden>
+        <button class="btn" id="adjMinus">− Minus point</button>
+        <button class="btn primary" id="adjBonus">+ Friday bonus</button>
+      </div>
+    </div>
+    <p class="small">Minus: fighting / kicking / hurting −2 · impolite −1 · screen time outside schedule −1. Friday bonus: prestige +4 · new skill +2 (each one counts).</p>
+    <div id="adjList"></div>
   </section>
 
   <div class="foot"><span class="status" id="status"></span></div>
@@ -126,6 +139,17 @@
     <p class="err" id="pwErr" hidden></p>
     <p class="small" id="pwOk" hidden></p>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="pwClose">Close</button><button class="btn primary" type="submit">Save new password</button></div>
+  </form>
+</div>
+
+<div class="shade" id="adjShade" hidden>
+  <form class="sheet" id="adjForm" role="dialog" aria-modal="true" aria-labelledby="adjTitle" autocomplete="off">
+    <h3 id="adjTitle">Add a minus point</h3>
+    <div class="big stack" id="adjTypes"></div>
+    <div class="fld" id="adjDayRow"><label for="adjDay">Day</label><select id="adjDay"></select></div>
+    <div class="fld"><label for="adjNote">Note (Moshe will see this)</label><textarea id="adjNote"></textarea></div>
+    <p class="err" id="adjErr" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="adjClose">Cancel</button><button class="btn primary" type="submit">Save</button></div>
   </form>
 </div>
 
