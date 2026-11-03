@@ -30,7 +30,8 @@ C=$(code -H "Host: $H" http://127.0.0.1/); case "$C" in 200|301|302|401) ok "htt
 if [ -n "$DOMAIN" ]; then
   C=$(code "https://$DOMAIN/"); case "$C" in 200) ok "https://$DOMAIN → $C";; *) bad "https://$DOMAIN → $C";; esac
   C=$(code "https://$DOMAIN/vendor/firebase/firebase-app.js"); [ "$C" = 200 ] && ok "Firebase SDK served" || bad "Firebase SDK → $C"
-  C=$(code "https://$DOMAIN/.git/config"); [ "$C" != 200 ] && ok ".git not exposed ($C)" || bad ".git is exposed"
+  B=$(curl -s -m 10 "https://$DOMAIN/.git/config" | head -c 200)
+  if echo "$B" | grep -q '\[core\]'; then bad ".git is exposed"; else ok ".git not exposed"; fi
   EXP=$(echo | openssl s_client -servername "$DOMAIN" -connect "$DOMAIN:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
   if [ -n "$EXP" ]; then
     DAYS=$(( ( $(date -d "$EXP" +%s) - $(date +%s) ) / 86400 ))

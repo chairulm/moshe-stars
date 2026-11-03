@@ -98,6 +98,8 @@ server {
 
     limit_req zone=moshe_stars burst=60 nodelay;
 
+    location ^~ /.well-known/acme-challenge/ { try_files \$uri =404; }
+    location ~ /\. { return 404; }
     location = /sw.js { add_header Cache-Control "no-cache"; add_header X-Content-Type-Options nosniff always; }
     location = /index.html { add_header Cache-Control "no-cache"; add_header X-Content-Type-Options nosniff always; }
     location = /firebase-config.js { add_header Cache-Control "no-cache"; add_header X-Content-Type-Options nosniff always; }
