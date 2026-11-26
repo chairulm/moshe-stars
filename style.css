@@ -142,3 +142,10 @@ img{max-width:100%}
 .fld select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 .tick.low{top:auto;bottom:-22px}
 .tick.low::after{top:auto;bottom:16px;height:22px}
+
+/* vocabulary */
+.vocab-edit{display:flex;flex-direction:column;gap:8px}
+.vocab-edit input{font:inherit;font-size:1.05rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+.vocab-edit input:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+.vocab-list{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px;font-weight:700}
+.rw .small{margin-top:-4px}

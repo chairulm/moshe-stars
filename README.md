@@ -11,12 +11,15 @@ A small installable web app (PWA) for Moshe's weekday routine. Moshe ticks his o
 
 Edit `GROUPS` and `REWARDS` at the top of `app.js`.
 
-| Stars | Reward |
-|---|---|
-| 30 | 1 hr Nintendo / TV on the weekend |
-| 38 | 1 hr Nintendo / TV + IDR 25rb |
-| 42 | Trip to the playground |
-| 50 | Buy a new book |
+Tasks: 10 per weekday (English vocabulary — 5 new words typed in — added from the week of 23 Nov 2026), so 50★ max per week.
+Targets are a percentage of the week's max task stars, compared with the weekly total:
+
+| Target | Stars (of 50) | Reward |
+|---|---|---|
+| 80% | 40 | 1 hr Nintendo / TV on the weekend |
+| 90% | 45 | 1 hr Nintendo / TV + IDR 25rb |
+| 100% | 50 | Trip to the playground |
+| 100% + bonus (108%) | 54 | Buy a new book |
 
 Behaviour (Dad logs, with a note): fighting / kicking / hurting −2 · impolite −1 · screen time outside schedule −1.
 Friday bonus (Dad logs, each one counts): prestige achieved +4 · new skill acquired +2.

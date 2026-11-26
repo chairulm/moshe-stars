@@ -54,7 +54,7 @@
   </header>
 
   <section class="meter" aria-label="Stars this week">
-    <div class="count"><b id="total">0</b><span>stars this week</span><span id="pending" class="small"></span></div>
+    <div class="count"><b id="total">0</b><span>stars this week · <span id="pct">0%</span></span><span id="pending" class="small"></span></div>
     <p class="small" id="breakdown"></p>
     <div class="bar" id="bar"><div class="fill" id="fill" style="width:0"></div></div>
     <p class="next" id="nextmsg"></p>
@@ -82,7 +82,7 @@
         <button class="btn primary" id="adjBonus">+ Friday bonus</button>
       </div>
     </div>
-    <p class="small">Minus: fighting / kicking / hurting −2 · impolite −1 · screen time outside schedule −1. Friday bonus: prestige +4 · new skill +2 (each one counts).</p>
+    <p class="small">Rewards unlock at 80%, 90% and 100% of the week's task stars; the book needs 100% plus a Friday bonus. Minus: fighting / kicking / hurting −2 · impolite −1 · screen time outside schedule −1. Friday bonus: prestige +4 · new skill +2 (each one counts).</p>
     <div id="adjList"></div>
   </section>
 
@@ -99,6 +99,17 @@
     <div><h3 id="shTitle">Task</h3><p class="meta" id="shMeta"></p></div>
     <div class="box" id="selfBox">
       <h4>Moshe's check</h4>
+      <div id="vocabBox" hidden>
+        <div id="vocabEdit" class="vocab-edit">
+          <p class="small">Type today's 5 new English words, then tap "I did it".</p>
+          <input id="vw1" type="text" placeholder="Word 1" autocomplete="off" autocapitalize="off" maxlength="40">
+          <input id="vw2" type="text" placeholder="Word 2" autocomplete="off" autocapitalize="off" maxlength="40">
+          <input id="vw3" type="text" placeholder="Word 3" autocomplete="off" autocapitalize="off" maxlength="40">
+          <input id="vw4" type="text" placeholder="Word 4" autocomplete="off" autocapitalize="off" maxlength="40">
+          <input id="vw5" type="text" placeholder="Word 5" autocomplete="off" autocapitalize="off" maxlength="40">
+        </div>
+        <ol id="vocabList" class="vocab-list"></ol>
+      </div>
       <div class="big" id="selfBtns"><button id="sYes" class="yes">★ I did it</button><button id="sNo" class="no">Not done</button></div>
       <p class="small" id="selfRead"></p>
       <img class="photo" id="photo" alt="Photo evidence" hidden>

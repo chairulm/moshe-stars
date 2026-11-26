@@ -13,14 +13,17 @@ import { firebaseConfig, LOGIN_DOMAIN } from "./firebase-config.js";
 const GROUPS = [
   { name: "Morning", tasks: [["skip", "Skipping ×100"], ["situp", "Sit-ups ×20"]] },
   { name: "After school", tasks: [["learn", "Learning"], ["hw", "Homework"], ["play", "Play outside / sport / skating"]] },
-  { name: "Night", tasks: [["duo", "Duolingo Mandarin"], ["sing", "Singing practice"], ["guitar", "Guitar practice"], ["sleep", "Asleep before 21:00"]] }
+  { name: "Night", tasks: [["vocab", "English vocabulary · 5 new words", "2026-11-23"], ["duo", "Duolingo Mandarin"], ["sing", "Singing practice"], ["guitar", "Guitar practice"], ["sleep", "Asleep before 21:00"]] }
 ];
+// Targets are a % of the week's maximum task stars (10 tasks × 5 days = 50).
+// The last tier is above 100%, so it can only be reached with Friday bonuses.
 const REWARDS = [
-  { need: 30, what: "1 hr Nintendo / TV on the weekend" },
-  { need: 38, what: "1 hr Nintendo / TV + IDR 25rb" },
-  { need: 42, what: "Trip to the playground" },
-  { need: 50, what: "Buy a new book" }
+  { pct: 80,  what: "1 hr Nintendo / TV on the weekend" },
+  { pct: 90,  what: "1 hr Nintendo / TV + IDR 25rb" },
+  { pct: 100, what: "Trip to the playground" },
+  { pct: 108, what: "Buy a new book", label: "100% + bonus" }
 ];
+const VOCAB_WORDS = 5;
 // Dad-only adjustments. Minus points can be logged any weekday; bonuses are given on Friday.
 const ADJ = {
   fight:    { pts: -2, label: "Fighting, kicking or hurting someone", kind: "minus" },
@@ -37,9 +40,14 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 
 // ---------- helpers ----------
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const TASKS = GROUPS.flatMap(g => g.tasks);
-const LABEL = Object.fromEntries(TASKS);
-const MAX = TASKS.length * 5;
+const TASKS = GROUPS.flatMap(g => g.tasks);   // [id, label, activeFromWeek?]
+const LABEL = Object.fromEntries(TASKS.map(t => [t[0], t[1]]));
+// A task added later only counts from the week it was added, so old weeks keep a fair maximum.
+const activeIn = (t, wk) => !t[2] || wk >= t[2];
+const tasksIn = wk => TASKS.filter(t => activeIn(t, wk));
+const maxOf = wk => tasksIn(wk).length * 5;
+const needOf = (r, wk) => Math.ceil(r.pct / 100 * maxOf(wk));
+const pctOf = (n, wk) => Math.round(n / maxOf(wk) * 100);
 const STAR = '<svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.75 5.6 6.15.9-4.45 4.33 1.05 6.12L12 16.87l-5.5 2.88 1.05-6.12L3.1 9.3l6.15-.9z" stroke-linejoin="round"/></svg>';
 const CAM = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5.5" r="2.4" fill="currentColor"/></svg>';
 const $ = id => document.getElementById(id);
@@ -64,11 +72,11 @@ const selfOf = wk => SELF[wk] || {};
 const revOf = wk => REVIEW[wk] || {};
 function finalOn(wk, k) { const r = revOf(wk)[k]; if (r) return !!r.star; const s = selfOf(wk)[k]; return !!(s && s.on); }
 const adjOf = wk => ADJUST[wk] || [];
-function taskStars(wk) { let n = 0; for (const [id] of TASKS) for (let d = 0; d < 5; d++) if (finalOn(wk, id + ":" + d)) n++; return n; }
+function taskStars(wk) { let n = 0; for (const [id] of tasksIn(wk)) for (let d = 0; d < 5; d++) if (finalOn(wk, id + ":" + d)) n++; return n; }
 function adjSum(wk, kind) { return adjOf(wk).filter(a => ADJ[a.type] && ADJ[a.type].kind === kind).reduce((n, a) => n + ADJ[a.type].pts, 0); }
 // Weekly total = task stars + bonuses − minus points, never below 0.
 function totalOf(wk) { return Math.max(0, taskStars(wk) + adjSum(wk, "bonus") + adjSum(wk, "minus")); }
-function level(n) { let l = null; for (const r of REWARDS) if (n >= r.need) l = r; return l; }
+function level(n, wk) { let l = null; for (const r of REWARDS) if (n >= needOf(r, wk)) l = r; return l; }
 function moshCanEdit(wk, d) { return who === "moshe" && wk === iso(thisMonday) && d <= todayIdx; }
 function authMsg(e) {
   const c = e && e.code || "";
@@ -83,24 +91,26 @@ function authMsg(e) {
 // ---------- render ----------
 function render() {
   const wk = iso(week), total = totalOf(wk), tasks = taskStars(wk), plus = adjSum(wk, "bonus"), minus = adjSum(wk, "minus");
-  const SCALE = Math.max(MAX + 7, total);   // bar reaches past 45 so the 50★ tier fits
+  const MAXW = maxOf(wk), tiers = REWARDS.map(r => ({ ...r, need: needOf(r, wk) }));
+  const SCALE = Math.max(tiers[tiers.length - 1].need + 4, total);   // bar reaches past 100% so the bonus tier fits
   $("total").textContent = total;
+  $("pct").textContent = `${pctOf(total, wk)}% of ${MAXW}★`;
   $("breakdown").textContent = `${tasks} from tasks` + (plus ? ` · +${plus} bonus` : "") + (minus ? ` · −${-minus} behaviour` : "");
   $("fill").style.width = Math.min(100, total / SCALE * 100) + "%";
   let open = 0; const sm = selfOf(wk), rv = revOf(wk);
   for (const k in sm) if (sm[k].on && !rv[k]) open++;
   $("pending").textContent = open ? `· ${open} not yet checked by Dad` : "";
   $("bar").querySelectorAll(".tick").forEach(t => t.remove());
-  REWARDS.forEach((r, i) => { const t = document.createElement("span"); t.className = "tick" + (i % 2 ? " low" : "") + (total >= r.need ? " on" : ""); t.style.left = (r.need / SCALE * 100) + "%"; t.textContent = r.need + "★"; $("bar").appendChild(t); });
-  const nx = REWARDS.find(r => total < r.need);
-  $("nextmsg").textContent = nx ? `${nx.need - total} more star${nx.need - total === 1 ? "" : "s"} to unlock: ${nx.what}` : "All rewards unlocked this week. Great job, Moshe!";
-  $("rewards").innerHTML = REWARDS.map(r => `<div class="rw${total >= r.need ? " on" : ""}"><span class="need">${r.need} ★</span><span class="what">${r.what}</span><span class="state">${total >= r.need ? "Unlocked" : "Locked"}</span></div>`).join("");
+  tiers.forEach((r, i) => { const t = document.createElement("span"); t.className = "tick" + (i % 2 ? " low" : "") + (total >= r.need ? " on" : ""); t.style.left = (r.need / SCALE * 100) + "%"; t.textContent = r.pct > 100 ? "bonus" : r.pct + "%"; $("bar").appendChild(t); });
+  const nx = tiers.find(r => total < r.need);
+  $("nextmsg").textContent = nx ? `${nx.need - total} more star${nx.need - total === 1 ? "" : "s"} to unlock: ${nx.what}` + (nx.pct > 100 ? " (needs a Friday bonus)" : "") : "All rewards unlocked this week. Great job, Moshe!";
+  $("rewards").innerHTML = tiers.map(r => `<div class="rw${total >= r.need ? " on" : ""}"><span class="need">${r.label || r.pct + "%"}</span><span class="small">${r.need}★</span><span class="what">${r.what}</span><span class="state">${total >= r.need ? "Unlocked" : "Locked"}</span></div>`).join("");
   const curWeek = wk === iso(thisMonday);
   document.querySelectorAll("thead th[data-d]").forEach(th => th.classList.toggle("today", curWeek && +th.dataset.d === todayIdx));
   let html = "";
   GROUPS.forEach(g => {
     html += `<tr class="group"><th colspan="7">${g.name}</th></tr>`;
-    g.tasks.forEach(([id, label]) => {
+    g.tasks.filter(t => activeIn(t, wk)).forEach(([id, label]) => {
       let row = 0; html += `<tr><th class="task" scope="row">${label}</th>`;
       for (let d = 0; d < 5; d++) {
         const k = id + ":" + d, s = sm[k], r = rv[k], on = finalOn(wk, k); if (on) row++;
@@ -115,7 +125,7 @@ function render() {
     });
   });
   $("tbody").innerHTML = html;
-  for (let d = 0; d < 5; d++) $("d" + d).textContent = TASKS.filter(([id]) => finalOn(wk, id + ":" + d)).length;
+  for (let d = 0; d < 5; d++) $("d" + d).textContent = tasksIn(wk).filter(([id]) => finalOn(wk, id + ":" + d)).length;
   $("dt").textContent = tasks;
   renderAdj(wk);
   $("weeklabel").textContent = (curWeek ? "This week · " : "") + fmt(week) + " – " + fmt(addDays(week, 4));
@@ -126,9 +136,9 @@ function renderHistory() {
   const weeks = [...new Set([...Object.keys(SELF), ...Object.keys(REVIEW), ...Object.keys(ADJUST)])].filter(w => w < iso(thisMonday)).sort().reverse().slice(0, 12);
   if (!weeks.length) { $("hist").innerHTML = '<p class="empty">Finished weeks will show up here with their reward level.</p>'; return; }
   $("hist").innerHTML = weeks.map(w => {
-    const t = totalOf(w), l = level(t), b = adjSum(w, "bonus"), m = adjSum(w, "minus");
+    const t = totalOf(w), l = level(t, w), b = adjSum(w, "bonus"), m = adjSum(w, "minus");
     const extra = (b ? ` +${b}` : "") + (m ? ` −${-m}` : "");
-    return `<div class="hrow"><span>Week of ${fmt(parse(w))}</span><span><b>${t}★</b>${extra ? ` <span class="small">(${taskStars(w)}${extra})</span>` : ""} · <span class="lvl">${l ? l.what : "No reward"}</span></span></div>`;
+    return `<div class="hrow"><span>Week of ${fmt(parse(w))}</span><span><b>${t}★</b> ${pctOf(t, w)}%${extra ? ` <span class="small">(${taskStars(w)}${extra})</span>` : ""} · <span class="lvl">${l ? l.what : "No reward"}</span></span></div>`;
   }).join("");
 }
 
@@ -216,6 +226,15 @@ function fillSheet() {
   $("selfRead").textContent = canSelf ? (r ? "Dad already checked this one. You can still change yours." : "") :
     (s.on ? `Moshe says: ★ done${when}.` : "Moshe says: not done.") + (isDad ? (s.photo ? " Photo below." : " No photo added.") : "");
   $("photoCtl").hidden = !canSelf;
+  // English vocabulary: Moshe types the 5 words; Dad (and read-only views) see them.
+  const isVocab = cur.id === "vocab", words = Array.isArray(s.words) ? s.words : [];
+  $("vocabBox").hidden = !isVocab;
+  if (isVocab) {
+    $("vocabEdit").hidden = !canSelf;
+    $("vocabList").hidden = canSelf;
+    if (canSelf && !cur.vocabFilled) { cur.vocabFilled = true; document.querySelectorAll("#vocabEdit input").forEach((inp, i) => { inp.value = words[i] || ""; }); }
+    else $("vocabList").innerHTML = words.length ? words.map(w => `<li>${esc(w)}</li>`).join("") : '<li class="small">No words entered.</li>';
+  }
   $("rmPhoto").hidden = !s.photo; $("addTxt").textContent = s.photo ? "Change photo" : "Add photo (optional)";
   $("dadBox").hidden = !isDad && !r;
   $("dadBtns").hidden = !isDad; $("dadEdit").hidden = !isDad;
@@ -256,6 +275,15 @@ const writeAdj = wk => track(setDoc(doc(db, "adjust", wk), { week: wk, items: ad
 
 function setSelf(on) {
   const { wk, k } = cur; const m = { ...selfOf(wk) }; const prev = m[k] || {};
+  if (on && cur.id === "vocab") {
+    const words = [...document.querySelectorAll("#vocabEdit input")].map(i => i.value.trim()).filter(Boolean);
+    const uniq = new Set(words.map(w => w.toLowerCase()));
+    if (words.length < VOCAB_WORDS) return showErr(`Type all ${VOCAB_WORDS} new words first (${words.length}/${VOCAB_WORDS}).`);
+    if (uniq.size < words.length) return showErr("Each word should be different.");
+    $("shErr").hidden = true;
+    m[k] = { ...prev, on: true, at: Date.now(), words };
+    SELF[wk] = m; render(); fillSheet(); writeSelf(wk); return;
+  }
   if (on) m[k] = { ...prev, on: true, at: Date.now() };
   else if (prev.photo) m[k] = { ...prev, on: false }; else delete m[k];
   SELF[wk] = m; render(); fillSheet(); writeSelf(wk);
